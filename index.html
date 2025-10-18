@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Image to Video Converter</title>
+  <link rel="stylesheet" href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+  <style>
+    .drop-area {
+            border: 2px dashed var(--bs-secondary);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            background-color: rgba(0, 0, 0, 0.05);
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .drop-area.highlight {
+            border-color: var(--bs-primary);
+            background-color: rgba(13, 110, 253, 0.05);
+        }
+
+        .drop-area-content {
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        /* Image preview styling */
+        .image-preview {
+            position: relative;
+            border-radius: 6px;
+            overflow: hidden;
+            width: 100px;
+            height: 100px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .image-preview .order-badge {
+            position: absolute;
+            top: 0;
+            left: 0;
+            background-color: var(--bs-primary);
+            color: white;
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            border-bottom-right-radius: 6px;
+        }
+
+        .image-preview .remove-badge {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background-color: var(--bs-danger);
+            color: white;
+            font-size: 0.75rem;
+            padding: 0 5px;
+            border-bottom-left-radius: 6px;
+            cursor: pointer;
+        }
+
+        /* Video preview styling */
+        .video-preview-container {
+            max-width: 800px;
+            margin: 0 auto;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .video-preview {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* Range slider styling */
+        .form-range {
+            flex: 1;
+        }
+
+        /* Custom spinner */
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.1);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .processing-icon {
+            animation: pulse 1.5s infinite;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .image-preview {
+                width: 80px;
+                height: 80px;
+            }
+        }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="/"><i class="fas fa-film me-2"></i>Image to Video Converter</a>
+    </div>
+  </nav>
+
+  <main class="container my-4">
+    <div class="row justify-content-center">
+      <div class="col-lg-10">
+        <!-- Main Card -->
+        <div class="card shadow">
+          <div class="card-header bg-primary text-white">
+            <h2 class="mb-0"><i class="fas fa-images me-2"></i>Convert Image Sequence to Video</h2>
+          </div>
+          <div class="card-body">
+            <div class="alert alert-info">
+              <i class="fas fa-info-circle me-2"></i><strong>How it works:</strong> Upload a sequence of images, and we'll convert them into a video.
+            </div>
+
+            <!-- Upload Section -->
+            <div class="upload-container mb-4">
+              <div id="drop-area" class="drop-area p-5 text-center border rounded mb-3">
+                <div class="drop-area-content">
+                  <i class="fas fa-cloud-upload-alt fa-3x mb-3"></i>
+                  <h4>Drag & Drop Images Here</h4>
+                  <p class="text-muted">or</p>
+                  <button id="browse-button" class="btn btn-outline-primary">Browse Files</button>
+                  <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.bmp,.tiff" multiple hidden />
+                  <p class="mt-2 small text-muted">Supported formats: PNG, JPG, JPEG, BMP, TIFF</p>
+                </div>
+              </div>
+
+              <div id="selected-files-container" class="d-none">
+                <h5 class="mb-3"><i class="fas fa-images me-2"></i>Selected Images (<span id="file-count">0</span>)</h5>
+                <div class="d-flex flex-wrap gap-2 mb-3" id="preview-container"></div>
+                <div class="d-flex justify-content-between">
+                  <button id="clear-files" class="btn btn-outline-danger"><i class="fas fa-trash me-1"></i>Clear All</button>
+                  <button id="add-more-files" class="btn btn-outline-secondary"><i class="fas fa-plus me-1"></i>Add More</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Video Settings -->
+            <div id="settings-section" class="mb-4 d-none">
+              <h5 class="mb-3"><i class="fas fa-sliders-h me-2"></i>Video Settings</h5>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="frame-rate" class="form-label">Frame Rate (fps)</label>
+                  <div class="input-group">
+                    <input type="range" class="form-range" id="frame-rate-slider" min="10" max="60" value="30">
+                    <input type="number" class="form-control ms-2" id="frame-rate" min="10" max="60" value="30">
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label for="interpolation-factor" class="form-label">Interpolation Factor</label>
+                  <div class="input-group">
+                    <input type="range" class="form-range" id="interpolation-slider" min="1" max="10" value="2">
+                    <input type="number" class="form-control ms-2" id="interpolation-factor" min="1" max="10" value="2">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Buttons & Result -->
+            <div class="text-center mt-4">
+              <button id="process-button" class="btn btn-primary btn-lg px-4 d-none">
+                <i class="fas fa-cog me-2"></i>Process Video
+              </button>
+
+              <div id="processing-spinner" class="d-none">
+                <div class="spinner-border text-primary mb-3" role="status"></div>
+                <p class="lead">Processing Your Video...</p>
+                <div class="progress">
+                  <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                </div>
+              </div>
+
+              <div id="result-container" class="mt-4 d-none">
+                <div class="alert alert-success">
+                  <i class="fas fa-check-circle me-2"></i>Your video has been created successfully!
+                </div>
+                <div class="video-preview-container mb-3">
+                  <video id="video-preview" class="video-preview" controls></video>
+                </div>
+                <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                  <a id="download-link" class="btn btn-success"><i class="fas fa-download me-2"></i>Download Video</a>
+                  <button id="start-over" class="btn btn-outline-primary"><i class="fas fa-redo me-2"></i>Start Over</button>
+                </div>
+              </div>
+
+              <div id="error-container" class="alert alert-danger mt-4 d-none">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                <span id="error-message"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="card mt-4 shadow">
+          <div class="card-header bg-info text-white">
+            <h3 class="mb-0"><i class="fas fa-question-circle me-2"></i>How to Use</h3>
+          </div>
+          <div class="card-body">
+            <div class="row g-4">
+              <div class="col-md-4 text-center">
+                <i class="fas fa-upload fa-3x text-info mb-2"></i>
+                <h5>1. Upload Images</h5>
+                <p>Drag or browse. Images are sorted alphabetically.</p>
+              </div>
+              <div class="col-md-4 text-center">
+                <i class="fas fa-sliders-h fa-3x text-info mb-2"></i>
+                <h5>2. Adjust Settings</h5>
+                <p>Choose your frame rate and interpolation for smooth video.</p>
+              </div>
+              <div class="col-md-4 text-center">
+                <i class="fas fa-download fa-3x text-info mb-2"></i>
+                <h5>3. Process and Download</h5>
+                <p>Click process and download your final video.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const dropArea = document.getElementById('drop-area');
+      const fileInput = document.getElementById('file-input');
+      const browseButton = document.getElementById('browse-button');
+      const selectedFilesContainer = document.getElementById('selected-files-container');
+      const previewContainer = document.getElementById('preview-container');
+      const fileCountElement = document.getElementById('file-count');
+      const clearButton = document.getElementById('clear-files');
+      const addMoreButton = document.getElementById('add-more-files');
+      const processButton = document.getElementById('process-button');
+      const settingsSection = document.getElementById('settings-section');
+      const processingSpinner = document.getElementById('processing-spinner');
+      const resultContainer = document.getElementById('result-container');
+      const errorContainer = document.getElementById('error-container');
+      const errorMessage = document.getElementById('error-message');
+      const videoPreview = document.getElementById('video-preview');
+      const downloadLink = document.getElementById('download-link');
+      const startOverButton = document.getElementById('start-over');
+
+      const frameRateInput = document.getElementById('frame-rate');
+      const frameRateSlider = document.getElementById('frame-rate-slider');
+      const interpolationInput = document.getElementById('interpolation-factor');
+      const interpolationSlider = document.getElementById('interpolation-slider');
+
+      let imageFiles = [];
+
+      browseButton.onclick = () => fileInput.click();
+      fileInput.onchange = handleFileSelect;
+      dropArea.ondragover = e => { e.preventDefault(); dropArea.classList.add('highlight'); };
+      dropArea.ondragleave = () => dropArea.classList.remove('highlight');
+      dropArea.ondrop = e => {
+        e.preventDefault();
+        dropArea.classList.remove('highlight');
+        handleFileSelect({ target: { files: e.dataTransfer.files } });
+      };
+
+      function handleFileSelect(event) {
+        const files = Array.from(event.target.files).filter(file =>
+          ['image/png', 'image/jpeg', 'image/bmp', 'image/tiff'].includes(file.type)
+        );
+        if (files.length) {
+          imageFiles = imageFiles.concat(files);
+          displaySelectedFiles();
+          settingsSection.classList.remove('d-none');
+        }
+      }
+
+      function displaySelectedFiles() {
+        previewContainer.innerHTML = '';
+        imageFiles.forEach((file, index) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const div = document.createElement('div');
+            div.className = 'image-preview';
+            div.innerHTML = `
+              <img src="${reader.result}" />
+              <span class="order-badge">${index + 1}</span>
+              <span class="remove-badge" data-index="${index}">Remove</span>`;
+            previewContainer.appendChild(div);
+          };
+          reader.readAsDataURL(file);
+        });
+        fileCountElement.textContent = imageFiles.length;
+        selectedFilesContainer.classList.remove('d-none');
+        processButton.classList.remove('d-none');
+      }
+
+      previewContainer.onclick = e => {
+        if (e.target.classList.contains('remove-badge')) {
+          const index = parseInt(e.target.dataset.index);
+          imageFiles.splice(index, 1);
+          displaySelectedFiles();
+        }
+      };
+
+      clearButton.onclick = () => {
+        imageFiles = [];
+        previewContainer.innerHTML = '';
+        selectedFilesContainer.classList.add('d-none');
+        processButton.classList.add('d-none');
+        settingsSection.classList.add('d-none');
+      };
+
+      addMoreButton.onclick = () => fileInput.click();
+
+      // Sync sliders and number inputs
+      frameRateSlider.oninput = () => frameRateInput.value = frameRateSlider.value;
+      frameRateInput.oninput = () => frameRateSlider.value = frameRateInput.value;
+      interpolationSlider.oninput = () => interpolationInput.value = interpolationSlider.value;
+      interpolationInput.oninput = () => interpolationSlider.value = interpolationInput.value;
+
+      processButton.onclick = () => {
+  const formData = new FormData();
+  imageFiles.forEach(file => formData.append('images', file));
+  formData.append('frame_rate', frameRateInput.value);
+  formData.append('interpolation_factor', interpolationInput.value);
+
+  processingSpinner.classList.remove('d-none');
+  processButton.classList.add('d-none');
+  errorContainer.classList.add('d-none');
+
+  fetch('/upload', {
+    method: 'POST',
+    body: formData
+  })
+    .then(res => res.blob()) // Handle the video as a blob response
+    .then(data => {
+      // Create a URL for the video blob
+      const videoUrl = URL.createObjectURL(data);
+      processingSpinner.classList.add('d-none');
+      resultContainer.classList.remove('d-none');
+      videoPreview.src = videoUrl;
+      downloadLink.href = videoUrl;
+      downloadLink.download = "video.mp4"; // Set default download filename
+    })
+    .catch(err => {
+      processingSpinner.classList.add('d-none');
+      errorMessage.textContent = 'An error occurred during video processing.';
+      errorContainer.classList.remove('d-none');
+      processButton.classList.remove('d-none');
+    });
+};
+
+      startOverButton.onclick = () => {
+        imageFiles = [];
+        previewContainer.innerHTML = '';
+        selectedFilesContainer.classList.add('d-none');
+        processButton.classList.add('d-none');
+        resultContainer.classList.add('d-none');
+        processingSpinner.classList.add('d-none');
+        settingsSection.classList.add('d-none');
+        errorContainer.classList.add('d-none');
+        fileInput.value = "";
+      };
+    });
+  </script>
+</body>
+</html>
